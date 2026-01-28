@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Biblioteca Escolar</title>
+    <style>
+        /* --- ESTILO GERAL --- */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; }
+        
+        .container { max-width: 900px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        
+        /* Cabeçalho */
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 2px solid #f0f0f0; padding-bottom: 20px; }
+        h1 { color: #2c3e50; margin: 0; font-size: 24px; }
+
+        /* Botões */
+        button { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; font-size: 14px; }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        
+        .btn-azul { background-color: #007bff; color: white; }
+        .btn-verde { background-color: #28a745; color: white; }
+        .btn-vermelho { background-color: #dc3545; color: white; }
+        .btn-outline { background-color: transparent; border: 2px solid #007bff; color: #007bff; }
+        .btn-outline:hover { background-color: #007bff; color: white; }
+
+        /* Inputs */
+        input, select { padding: 12px; width: 100%; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+
+        /* --- PAINEL DO ADMIN --- */
+        #painel-admin { display: none; background: #e3f2fd; padding: 20px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #90caf9; }
+        
+        /* --- LISTA DE LIVROS --- */
+        .lista-header { display: flex; justify-content: space-between; margin-bottom: 15px; font-weight: bold; color: #666; padding: 0 10px; }
+        
+        .livro-card { background: white; border: 1px solid #eee; border-radius: 8px; padding: 15px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; }
+        .livro-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        
+        .info-principal { flex: 1; }
+        .titulo-livro { font-size: 16px; font-weight: bold; color: #333; }
+        .detalhe-livro { font-size: 13px; color: #777; margin-top: 4px; }
+
+        .badge { padding: 5px 12px; border-radius: 20px; font-size: 11px; text-transform: uppercase; font-weight: bold; letter-spacing: 0.5px; }
+        .badge-disponivel { background: #d4edda; color: #155724; }
+        .badge-emprestado { background: #f8d7da; color: #721c24; }
+
+        .acoes { display: flex; gap: 8px; margin-left: 15px; }
+
+        /* --- MODAL (Janelas que abrem) --- */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-box { background: white; padding: 25px; border-radius: 10px; width: 90%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+        .modal-titulo { font-size: 18px; margin-bottom: 20px; color: #333; font-weight: bold; }
+        .modal-botoes { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <div>
+                <h1>📚 Biblioteca</h1>
+                <span id="subtitulo" style="font-size: 12px; color: #777;">Modo Visitante</span>
+            </div>
+            <button id="btn-login-toggle" onclick="abrirModalLogin()" class="btn-outline">🔐 Sou Admin</button>
+        </header>
+
+        <div id="painel-admin">
+            <h3 style="margin-top: 0;">➕ Novo Livro</h3>
+            <div style="display: flex; gap: 10px;">
+                <input type="text" id="novoTitulo" placeholder="Nome do Livro" style="margin-bottom: 0;">
+                <button onclick="cadastrarLivro()" class="btn-verde" style="width: auto;">Adicionar</button>
+            </div>
+        </div>
+
+        <input type="text" id="pesquisa" placeholder="🔍 Pesquisar livro por nome, aluno ou turma..." onkeyup="renderizarLivros()">
+
+        <div id="lista-livros">
+            </div>
+    </div>
+
+    <div id="modal-login" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-titulo">🔐 Acesso Administrativo</div>
+            <p style="font-size: 14px; color: #666; margin-bottom: 15px;">Digite a senha para gerenciar a biblioteca.</p>
+            <input type="password" id="senhaInput" placeholder="Senha (1234)">
+            <div class="modal-botoes">
+                <button onclick="fecharModais()" class="btn-vermelho">Cancelar</button>
+                <button onclick="verificarLogin()" class="btn-azul">Entrar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-emprestimo" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-titulo">📖 Emprestar Livro</div>
+            
+            <label style="font-size: 12px; font-weight: bold;">Nome do Aluno:</label>
+            <input type="text" id="nomeAlunoInput" placeholder="Ex: João Silva">
+
+            <label style="font-size: 12px; font-weight: bold;">Turma / Série:</label>
+            <select id="turmaInput">
+                <option value="">Selecione a turma...</option>
+                <option value="1º Ano A">1º Ano A</option>
+                <option value="1º Ano B">1º Ano B</option>
+                <option value="2º Ano A">2º Ano A</option>
+                <option value="2º Ano B">2º Ano B</option>
+                <option value="3º Ano A">3º Ano A</option>
+                <option value="3º Ano B">3º Ano B</option>
+                <option value="Professores">Professores</option>
+            </select>
+
+            <div class="modal-botoes">
+                <button onclick="fecharModais()" class="btn-vermelho">Cancelar</button>
+                <button onclick="confirmarEmprestimo()" class="btn-verde">Confirmar Empréstimo</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DADOS ---
+        let biblioteca = JSON.parse(localStorage.getItem('bibliotecaDB')) || [];
+        let usuarioAdmin = false; // Começa sempre como visitante
+        let livroSelecionadoId = null; // Guarda qual livro estamos mexendo
+
+        // --- INICIALIZAÇÃO ---
+        renderizarLivros();
+
+        // --- FUNÇÕES DE LOGIN ---
+        function abrirModalLogin() {
+            if (usuarioAdmin) {
+                // Se já for admin, o botão serve para SAIR
+                usuarioAdmin = false;
+                document.getElementById('painel-admin').style.display = "none";
+                document.getElementById('btn-login-toggle').innerText = "🔐 Sou Admin";
+                document.getElementById('btn-login-toggle').className = "btn-outline";
+                document.getElementById('subtitulo').innerText = "Modo Visitante";
+                renderizarLivros();
+            } else {
+                // Se for visitante, abre a janelinha de senha
+                document.getElementById('modal-login').style.display = 'flex';
+                document.getElementById('senhaInput').value = "";
+                document.getElementById('senhaInput').focus();
+            }
+        }
+
+        function verificarLogin() {
+            const senha = document.getElementById('senhaInput').value;
+            if (senha === "1234") {
+                usuarioAdmin = true;
+                fecharModais();
+                document.getElementById('painel-admin').style.display = "block";
+                document.getElementById('btn-login-toggle').innerText = "Sair (Modo Visitante)";
+                document.getElementById('btn-login-toggle').className = "btn-vermelho";
+                document.getElementById('subtitulo').innerText = "Modo Administrador";
+                renderizarLivros();
+            } else {
+                alert("Senha incorreta!");
+            }
+        }
+
+        // --- FUNÇÕES DE LIVROS ---
+        function cadastrarLivro() {
+            const titulo = document.getElementById('novoTitulo').value;
+            if (!titulo) return alert("Digite o nome do livro!");
+
+            const novoLivro = {
+                id: Date.now(),
+                nome: titulo,
+                status: "disponivel",
+                aluno: "",
+                turma: ""
+            };
+
+            biblioteca.push(novoLivro);
+            salvarDados();
+            document.getElementById('novoTitulo').value = "";
+            renderizarLivros();
+        }
+
+        function apagarLivro(id) {
+            if (confirm("Tem certeza que deseja remover este livro do sistema?")) {
+                biblioteca = biblioteca.filter(l => l.id !== id);
+                salvarDados();
+                renderizarLivros();
+            }
+        }
+
+        // --- FUNÇÕES DE EMPRÉSTIMO ---
+        
+        // 1. Abre a janela (modal) e guarda o ID do livro
+        function abrirModalEmprestimo(id) {
+            livroSelecionadoId = id;
+            document.getElementById('modal-emprestimo').style.display = 'flex';
+            document.getElementById('nomeAlunoInput').value = "";
+            document.getElementById('turmaInput').value = "";
+        }
+
+        // 2. Confirma o empréstimo pegando os dados da janela
+        function confirmarEmprestimo() {
+            const aluno = document.getElementById('nomeAlunoInput').value;
+            const turma = document.getElementById('turmaInput').value;
+
+            if (!aluno || !turma) return alert("Preencha o nome e selecione a turma!");
+
+            // Atualiza o livro na lista
+            const index = biblioteca.findIndex(l => l.id === livroSelecionadoId);
+            if (index !== -1) {
+                biblioteca[index].status = "emprestado";
+                biblioteca[index].aluno = aluno;
+                biblioteca[index].turma = turma;
+                salvarDados();
+                renderizarLivros();
+                fecharModais();
+            }
+        }
+
+        function devolverLivro(id) {
+            const livro = biblioteca.find(l => l.id === id);
+            if (confirm(`Confirmar devolução do livro "${livro.nome}"?`)) {
+                livro.status = "disponivel";
+                livro.aluno = "";
+                livro.turma = "";
+                salvarDados();
+                renderizarLivros();
+            }
+        }
+
+        // --- UTILITÁRIOS ---
+        function fecharModais() {
+            document.getElementById('modal-login').style.display = 'none';
+            document.getElementById('modal-emprestimo').style.display = 'none';
+        }
+
+        function salvarDados() {
+            localStorage.setItem('bibliotecaDB', JSON.stringify(biblioteca));
+        }
+
+        function renderizarLivros() {
+            const lista = document.getElementById('lista-livros');
+            const termo = document.getElementById('pesquisa').value.toLowerCase();
+            lista.innerHTML = "";
+
+            biblioteca.forEach(livro => {
+                // Filtra pelo nome do livro, nome do aluno ou turma
+                const textoCompleto = `${livro.nome} ${livro.aluno} ${livro.turma}`.toLowerCase();
+                if (!textoCompleto.includes(termo)) return;
+
+                const div = document.createElement('div');
+                div.className = 'livro-card';
+
+                // Conteúdo do Card (O que aparece escrito)
+                let htmlInfo = `
+                    <div class="info-principal">
+                        <div class="titulo-livro">${livro.nome}</div>
+                `;
+
+                if (livro.status === "disponivel") {
+                    htmlInfo += `
+                        <div class="detalhe-livro"><span class="badge badge-disponivel">Disponível</span></div>
+                    </div>`;
+                } else {
+                    htmlInfo += `
+                        <div class="detalhe-livro">
+                            <span class="badge badge-emprestado">Emprestado</span>
+                            <span style="margin-left:8px; font-weight:bold;">${livro.aluno}</span> (${livro.turma})
+                        </div>
+                    </div>`;
+                }
+
+                // Botões (Só aparecem se for Admin)
+                let htmlBotoes = "";
+                if (usuarioAdmin) {
+                    htmlBotoes += `<div class="acoes">`;
+                    
+                    if (livro.status === "disponivel") {
+                        htmlBotoes += `<button onclick="abrirModalEmprestimo(${livro.id})" class="btn-azul">Emprestar</button>`;
+                    } else {
+                        htmlBotoes += `<button onclick="devolverLivro(${livro.id})" class="btn-verde">Devolver</button>`;
+                    }
+                    
+                    htmlBotoes += `<button onclick="apagarLivro(${livro.id})" class="btn-vermelho" title="Apagar">🗑️</button>`;
+                    htmlBotoes += `</div>`;
+                }
+
+                div.innerHTML = htmlInfo + htmlBotoes;
+                lista.appendChild(div);
+            });
+        }
+    </script>
+
+</body>
+</html>
